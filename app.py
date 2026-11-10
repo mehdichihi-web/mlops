@@ -1,65 +1,95 @@
 
 # ===== 1. Importer les bibliothèques =====
+import os
 from typing import Literal
 
 import mlflow
 import mlflow.sklearn
 import pandas as pd
 
-from fastapi import FastAPI
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
 
 
 # ===== 2. Créer l'application =====
 app = FastAPI(title="API Churn")
 
 
-# ===== 3. Charger le modèle champion au démarrage =====
-mlflow.set_tracking_uri("sqlite:///mlflow.db")
+# ===== 3. Lire la configuration =====
+TRACKING_URI = os.getenv(
+    "MLFLOW_TRACKING_URI",
+    "sqlite:///mlflow.db"
+)
 
-model = mlflow.sklearn.load_model("models:/churn-model@champion")
+MODEL_URI = os.getenv(
+    "MODEL_URI",
+    "models:/churn-model@champion"
+)
 
 
-# ===== 4. Décrire et valider les données reçues =====
+# ===== 4. Charger le modèle au démarrage =====
+mlflow.set_tracking_uri(TRACKING_URI)
+
+try:
+    model = mlflow.sklearn.load_model(MODEL_URI)
+    print(f"Modèle chargé depuis : {MODEL_URI}")
+
+except Exception as e:
+    raise RuntimeError(
+        f"Erreur lors du chargement du modèle : {e}"
+    )
+
+
+# ===== 5. Décrire les données attendues =====
 class Client(BaseModel):
-    age: int
-    salaire: float
+    age: int = Field(gt=0)
+    salaire: float = Field(ge=0)
     abonnement: Literal["Basique", "Standard", "Premium"]
-    anciennete: float
-    consommation: float
+    anciennete: float = Field(ge=0)
+    consommation: float = Field(ge=0)
 
 
-# ===== 5. Route /health : vérifier que l'API fonctionne =====
+# ===== 6. Route /health =====
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "message": "API Churn opérationnelle"
+    }
 
 
-# ===== 6. Route /predict : prédire le churn =====
+# ===== 7. Route /predict =====
 @app.post("/predict")
 def predict(client: Client):
 
-    # a) Transformer le client en DataFrame d'une ligne
-    ligne = pd.DataFrame([client.model_dump()])
+    try:
+        # a) Transformer les données en DataFrame
+        ligne = pd.DataFrame([client.model_dump()])
 
-    # b) Transformer les variables catégorielles en colonnes indicatrices
-    ligne = pd.get_dummies(ligne, columns=["abonnement"], dtype=int)
+        # b) Encoder la variable abonnement
+        ligne = pd.get_dummies(ligne)
 
-    # c) Aligner les colonnes sur celles attendues par le modèle
-    ligne = ligne.reindex(
-        columns=model.feature_names_in_,
-        fill_value=0
-    )
-
-    # d) Effectuer la prédiction
-    resultat = int(model.predict(ligne)[0])
-
-    # e) Retourner le résultat au format JSON
-    return {
-        "churn": resultat,
-        "message": (
-            "Le client va partir"
-            if resultat == 1
-            else "Le client reste"
+        # c) Réorganiser les colonnes comme lors de l'entraînement
+        ligne = ligne.reindex(
+            columns=model.feature_names_in_,
+            fill_value=0
         )
-    }
+
+        # d) Effectuer la prédiction
+        resultat = int(model.predict(ligne)[0])
+
+        # e) Retourner le résultat
+        return {
+            "churn": resultat,
+            "message": (
+                "Le client va partir"
+                if resultat == 1
+                else "Le client reste"
+            )
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erreur lors de la prédiction : {str(e)}"
+        )
