@@ -4,7 +4,7 @@ name: CI churn
 # et à chaque pull request vers develop
 on:
 push:
-branches: ["develop", "tp*"]
+branches: ["develop", "TP5/Docker"]
 pull_request:
 branches: ["develop"]
 jobs:
@@ -57,14 +57,14 @@ echo "IMAGE=ghcr.io/$OWNER/churn-api" >> "$GITHUB_ENV"
 run: docker build -t $IMAGE:latest -t $IMAGE:${{ github.sha }} .
 # les deux étapes suivantes ne s'exécutent que sur la branche develop
 - name: Se connecter à GHCR
-if: github.ref == 'refs/heads/develop'
+if: github.ref == 'refs/heads/TP5/Docker'
 uses: docker/login-action@v3
 with:
 registry: ghcr.io
 username: ${{ github.actor }}
 password: ${{ secrets.GITHUB_TOKEN }}
 - name: Publier l'image
-if: github.ref == 'refs/heads/develop'
+if: github.ref == 'refs/heads/TP5/Docker'
 run: |
 docker push $IMAGE:latest
 docker push $IMAGE:${{ github.sha }}
