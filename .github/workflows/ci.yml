@@ -21,7 +21,7 @@ jobs:
       # installer Python 3.11 (même version que notre Dockerfile) et mettre pip en cache
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
           cache: pip
 
       - name: Installer les bibliothèques

@@ -1,5 +1,5 @@
 # 1. Image de base : un Linux minimal avec Python 3.14 déjà installé
-FROM python:3.14-slim
+FROM python:3.12-slim
 # 2. Dossier de travail dans l'image (créé s'il n'existe pas)
 WORKDIR /app
 # 3. Copier d'abord SEULEMENT la liste des bibliothèques, puis les installer.
