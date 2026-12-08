@@ -1,0 +1,28 @@
+
+# Un seul service : le serveur Jenkins
+services:
+  jenkins:
+    # Construire l'image avec jenkins/Dockerfile
+    build: .
+    container_name: jenkins
+
+    # root : nécessaire pour accéder au socket Docker (TP)
+    user: root
+
+    ports:
+      # Interface web de Jenkins : http://localhost:8080
+      - "8080:8080"
+
+    volumes:
+      # La configuration et l'historique survivent à la suppression du conteneur
+      - jenkins-data:/var/jenkins_home
+
+      # Partager le moteur Docker du poste avec Jenkins
+      - /var/run/docker.sock:/var/run/docker.sock
+
+    # Redémarrage automatique du conteneur
+    restart: unless-stopped
+
+# Volume persistant pour les données Jenkins
+volumes:
+  jenkins-data:
